@@ -53,6 +53,8 @@ def load_settings(environ: Mapping[str, str] | None = None) -> CanvasSettings:
     variables = os.environ if environ is None else environ
     token = variables.get("CANVAS_API_KEY", "").strip()
     if not token:
-        raise CanvasConfigError("CANVAS_API_KEY is not set on this deployment.")
+        raise CanvasConfigError(
+            "CANVAS_API_KEY is not set on this deployment."
+        )
     base_url = variables.get("CANVAS_BASE_URL", DEFAULT_BASE_URL).strip()
     return CanvasSettings(base_url=base_url.rstrip("/"), token=token)

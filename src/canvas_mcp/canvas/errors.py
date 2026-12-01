@@ -37,4 +37,4 @@ class CanvasAPIError(CanvasError):
 
 
 class CanvasConnectionError(CanvasError):
-    """The Canvas API could not be reached, for example because of a timeout."""
+    """The Canvas API could not be reached, for example on a timeout."""
