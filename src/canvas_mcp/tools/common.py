@@ -1,15 +1,19 @@
 """Helpers shared by the Canvas tools."""
 
 import functools
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from canvas_mcp.canvas.errors import CanvasError
 from canvas_mcp.config import CanvasConfigError
+from canvas_mcp.canvas.client import FormFields
+from canvas_mcp.dependencies import get_canvas_client
+
+PAGE_SIZE = 100
 
 
 def report_failures(function: Callable[..., Any]) -> Callable[..., Any]:
-    """Turn Canvas and configuration failures into an error result.
+    """Turn Canvas, configuration and validation failures into an error result.
 
     A tool that fails returns ``{"error": "..."}`` instead of raising, so the
     model reads the problem and the MCP session keeps working.
@@ -79,3 +83,67 @@ def require_text(value: str, field_name: str) -> str:
     if not cleaned:
         raise ValueError(f"{field_name} must not be empty.")
     return cleaned
+
+
+def fetch_list(
+    path: str,
+    params: Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Read every page of a Canvas list endpoint.
+
+    Parameters
+    ----------
+    path : str
+        Path of the endpoint, starting with ``/api/v1``.
+    params : Mapping[str, Any] | None
+        Extra query parameters. ``per_page`` is set by this helper.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        Items of all the pages, as returned by Canvas.
+    """
+    query = {"per_page": PAGE_SIZE, **(params or {})}
+    return get_canvas_client().get_all(path, query)
+
+
+def fetch_object(
+    path: str,
+    params: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Read a single Canvas object.
+
+    Parameters
+    ----------
+    path : str
+        Path of the endpoint, starting with ``/api/v1``.
+    params : Mapping[str, Any] | None
+        Extra query parameters.
+
+    Returns
+    -------
+    dict[str, Any]
+        The object, as returned by Canvas.
+    """
+    return get_canvas_client().get_one(path, params)
+
+
+def post_form(
+    path: str,
+    form: FormFields,
+) -> dict[str, Any]:
+    """Send a form POST to Canvas and return the created object.
+
+    Parameters
+    ----------
+    path : str
+        Path of the endpoint, starting with ``/api/v1``.
+    form : FormFields
+        Form fields, as a mapping or as a list of name and value pairs.
+
+    Returns
+    -------
+    dict[str, Any]
+        The object created by Canvas.
+    """
+    return get_canvas_client().post(path, form)

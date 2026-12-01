@@ -2,10 +2,12 @@
 
 from typing import Any
 
-from canvas_mcp.dependencies import get_canvas_client
-from canvas_mcp.tools.common import report_failures, require_text
-
-PAGE_SIZE = 100
+from canvas_mcp.tools.common import (
+    fetch_list,
+    post_form,
+    report_failures,
+    require_text,
+)
 
 
 def summarize_module(module: dict[str, Any]) -> dict[str, Any]:
@@ -47,10 +49,7 @@ def list_modules(course_id: int) -> list[dict[str, Any]] | dict[str, str]:
     list[dict[str, Any]] | dict[str, str]
         One summary per module, or ``{"error": ...}`` when Canvas fails.
     """
-    modules = get_canvas_client().get_all(
-        f"/api/v1/courses/{course_id}/modules",
-        {"per_page": PAGE_SIZE},
-    )
+    modules = fetch_list(f"/api/v1/courses/{course_id}/modules")
     return [summarize_module(module) for module in modules]
 
 
@@ -74,7 +73,7 @@ def create_module(
         Summary of the created module, or ``{"error": ...}`` when it fails.
     """
     module_name = require_text(name, "name")
-    module = get_canvas_client().post(
+    module = post_form(
         f"/api/v1/courses/{course_id}/modules",
         {
             "module[name]": module_name,
@@ -82,3 +81,6 @@ def create_module(
         },
     )
     return summarize_module(module)
+
+
+TOOLS = [list_modules, create_module]

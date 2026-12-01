@@ -2,11 +2,9 @@
 
 from typing import Any
 
-from canvas_mcp.dependencies import get_canvas_client
-from canvas_mcp.tools.common import report_failures
+from canvas_mcp.tools.common import fetch_list, fetch_object, report_failures
 
 COURSE_INCLUDES = ["term", "total_students"]
-PAGE_SIZE = 100
 
 
 def summarize_course(course: dict[str, Any]) -> dict[str, Any]:
@@ -53,13 +51,9 @@ def list_courses() -> list[dict[str, Any]] | dict[str, str]:
     list[dict[str, Any]] | dict[str, str]
         One summary per course, or ``{"error": ...}`` when Canvas fails.
     """
-    courses = get_canvas_client().get_all(
+    courses = fetch_list(
         "/api/v1/courses",
-        {
-            "enrollment_state": "active",
-            "state[]": ["available"],
-            "per_page": PAGE_SIZE,
-        },
+        {"enrollment_state": "active", "state[]": ["available"]},
     )
     return [summarize_course(course) for course in courses]
 
@@ -76,8 +70,11 @@ def get_course(course_id: int) -> dict[str, Any]:
     dict[str, Any]
         Summary of the course, or ``{"error": ...}`` when Canvas fails.
     """
-    course = get_canvas_client().get_one(
+    course = fetch_object(
         f"/api/v1/courses/{course_id}",
         {"include[]": COURSE_INCLUDES},
     )
     return summarize_course(course)
+
+
+TOOLS = [list_courses, get_course]
