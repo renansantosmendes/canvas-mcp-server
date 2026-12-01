@@ -2,6 +2,10 @@
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![MCP](https://img.shields.io/badge/MCP-2.0.0-000000) ![FastAPI](https://img.shields.io/badge/FastAPI-0.141.1-009688?logo=fastapi&logoColor=white) ![httpx](https://img.shields.io/badge/httpx-0.29.0-2CA5E0) ![pytest](https://img.shields.io/badge/pytest-9.0.3-0A9EDC?logo=pytest&logoColor=white) ![Vercel](https://img.shields.io/badge/Vercel-deploy-000000?logo=vercel&logoColor=white)
 
+<p align="center">
+  <img src="assets/canvas-mcp-logo.png" alt="Canvas and MCP logos, unofficial project" width="520">
+</p>
+
 Servidor MCP que expõe a API do Canvas como tools, para um agente ler e, quando
 autorizado, alterar cursos, módulos e outros conteúdos.
 
