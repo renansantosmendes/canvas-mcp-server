@@ -130,15 +130,75 @@ Ask for a specific course or account when you can.
 
 ## Configuration
 
-Both variables are required. The server has no default Canvas instance.
+Every caller can use its own Canvas instance and key. Send them as HTTP headers with each request
+to `/mcp`:
+
+| Header | Required | Description |
+| --- | --- | --- |
+| `X-Canvas-Base-URL` | with the key | Canvas instance, for example `https://school.instructure.com`. Must use HTTPS and an allowed host. |
+| `X-Canvas-API-Key` | with the URL | Canvas API access token. It is used only for that request and is never logged or returned. |
+
+Send both headers or neither. Without them, the server uses its own settings from the environment.
+A request with only one header, a blank key, or a host that is not allowed gets an HTTP 400 response
+before any tool runs.
+
+Example configuration for an MCP client that supports headers:
+
+```json
+{
+  "mcpServers": {
+    "canvas": {
+      "url": "https://your-deployment.vercel.app/mcp",
+      "headers": {
+        "X-Canvas-Base-URL": "https://pucminas.instructure.com",
+        "X-Canvas-API-Key": "<your Canvas API key>"
+      }
+    }
+  }
+}
+```
+
+Server settings, used when a request sends no Canvas headers:
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `CANVAS_BASE_URL` | yes | Base URL of your Canvas instance, for example `https://school.instructure.com`. |
-| `CANVAS_API_KEY` | yes | Canvas API access token. It is sent as a bearer token and is never printed or returned. |
+| `CANVAS_BASE_URL` | only without headers | Default Canvas instance. |
+| `CANVAS_API_KEY` | only without headers | Default Canvas API key. |
+| `CANVAS_ALLOWED_HOSTS` | no | Host suffixes that a caller's Canvas URL may end with, separated by commas. Default: `instructure.com`, which covers every `*.instructure.com` instance. |
+| `LOG_LEVEL` | no | Log level: `DEBUG`, `INFO`, `WARNING` or `ERROR`. Default: `INFO`. |
 
-Copy `.env.example` to `.env` for local development. On Vercel, set the same variables in the
-project settings. Never commit `.env`; it is listed in `.gitignore` and `.vercelignore`.
+Canvas instances on other domains must be added to `CANVAS_ALLOWED_HOSTS`, for example
+`CANVAS_ALLOWED_HOSTS=instructure.com,school.edu.br`.
+
+Copy `.env.example` to `.env` for local development. On Vercel, set the server settings in the project
+settings if you want a default instance. Never commit `.env`; it is listed in `.gitignore` and
+`.vercelignore`.
+
+### Security rules for caller credentials
+
+- The base URL must use HTTPS, name a host (not an IP address), and end with an allowed suffix.
+  This stops the server from sending a key to an arbitrary address.
+- The key is kept in memory for the length of the request and in a small cache of clients. It is
+  never written to a log, never included in an error message, and hidden from `repr`.
+- Each caller's key is used only for that caller's requests. Requests without headers never see
+  another request's credentials.
+
+## Logging
+
+The server writes logs to standard output, which Vercel collects in its runtime logs. Set `LOG_LEVEL`
+to choose how much is written.
+
+| Level | What is logged |
+| --- | --- |
+| `INFO` | Each HTTP request (method, path, status, duration), each Canvas call (method, path without query
+  string, status, duration), each tool call (name, duration), and each quiz or module created. |
+| `WARNING` | Refused requests, failed Canvas calls and failed tools, with the error message. |
+| `ERROR` | Canvas servers that could not be reached. |
+| `DEBUG` | Where the credentials came from, the number of items each tool returned, and Canvas error details. |
+
+Logs never contain the Canvas API key or the request headers. Query strings are left out of Canvas
+paths, so search terms and other parameters are not written. The HTTP client library logs only
+warnings and errors, so its own request logs are kept quiet.
 
 ## Local development
 
@@ -183,7 +243,9 @@ bind address is not exposed.
 bundle and rewrites every request to that function. The server runs with `stateless_http=True`,
 so it keeps no session between calls.
 
-Set `CANVAS_BASE_URL` and `CANVAS_API_KEY` in the Vercel project settings before the first deploy.
+The server needs no Canvas settings to deploy. Callers send their own instance and key in the headers. To
+set a default instance for requests without headers, add `CANVAS_BASE_URL` and `CANVAS_API_KEY` in the Vercel
+project settings, and `CANVAS_ALLOWED_HOSTS` if your Canvas is on another domain.
 
 ## Security notes
 

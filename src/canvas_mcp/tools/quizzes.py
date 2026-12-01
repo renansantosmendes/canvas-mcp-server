@@ -1,5 +1,6 @@
 """Tool that creates a quiz, with its questions, in a course."""
 
+import logging
 from typing import Any
 
 from canvas_mcp.canvas.errors import CanvasError
@@ -11,6 +12,7 @@ QUESTION_TYPES = {
     "essay": "essay_question",
 }
 DEFAULT_POINTS = 1.0
+LOGGER = logging.getLogger(__name__)
 MIN_CHOICE_ANSWERS = 2
 SCHEDULE_FIELDS = ("due_at", "unlock_at", "lock_at")
 DEFAULT_OPTIONS = {
@@ -185,6 +187,12 @@ def _add_questions(
             "question_ids": question_ids,
             "note": "The quiz was created as a draft. Review it in Canvas.",
         }
+    LOGGER.info(
+        "Created quiz %s in course with %d questions (published=%s)",
+        quiz_id,
+        len(question_ids),
+        settings["published"],
+    )
     return {
         "quiz_id": quiz_id,
         "title": quiz_title,
