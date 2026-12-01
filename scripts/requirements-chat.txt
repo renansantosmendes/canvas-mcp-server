@@ -1,0 +1,6 @@
+# Used only by scripts/chat_canvas_agent.py. Kept apart from the server
+# requirements: langchain-mcp-adapters needs mcp<2, and the server uses mcp 2.x.
+deepagents==0.7.9
+langchain-openai==1.6.0
+langchain-mcp-adapters==0.3.2
+python-dotenv==1.2.4
