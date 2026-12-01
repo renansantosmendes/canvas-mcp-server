@@ -14,8 +14,8 @@ This is an unofficial project. It is not affiliated with Instructure.
 ## Features
 
 - 42 tools for the Canvas API: 40 read-only tools covering courses, people, assignments, content, grading, settings, analytics, communication and the institution, plus two tools that create modules and quizzes with their questions.
-- Streamable HTTP transport, served by FastAPI, ready to deploy on Vercel.
-- Pagination through the `Link` header, so long lists are returned in full.
+- Two transports: Streamable HTTP, served by FastAPI and ready to deploy on Vercel, and stdio, for running the server on your own machine with a local MCP client.
+- List tools return one page at a time, with `limit`, `offset`, `total` and `has_more`, so long lists stay small.
 - Readable errors: a failed call returns `{"error": "..."}` instead of breaking the MCP session.
 - The Canvas API key is read from the environment and is never printed or returned by a tool.
 
@@ -29,6 +29,18 @@ flowchart LR
     server --> tools[Tools]
     tools --> client[Canvas client]
     client -->|HTTPS with bearer token| canvas[Canvas REST API]
+```
+
+Running locally over stdio, there is no HTTP server. The client starts the process and talks to it
+through standard input and output:
+
+```mermaid
+flowchart LR
+    local[Local MCP client] -->|starts the process and talks over stdio| launcher[scripts/run_stdio_server.py]
+    launcher --> server[FastMCP server]
+    server --> tools[Tools]
+    tools --> client[Canvas client]
+    client -->|HTTPS with the key from .env| canvas[Canvas REST API]
 ```
 
 A tool call follows the same path on every request:
@@ -49,17 +61,26 @@ sequenceDiagram
     C->>API: GET next page, while there is one
     API-->>C: last page
     C-->>T: all courses
-    T-->>S: list of summaries
+    T-->>S: one page with total and items
     S-->>A: result
 ```
 
 Project layout:
 
-- `api/index.py`: Vercel entry point. It adds `src/` to the import path and exposes the app.
-- `src/canvas_mcp/server.py`: creates the FastMCP server, registers the tools and mounts the app.
-- `src/canvas_mcp/tools/`: the tools, grouped by Canvas area. Each tool returns a summary or an error result.
+- `api/index.py`: Vercel entry point. It adds `src/` to the import path, adds the path restoring middleware, and exposes the app.
+- `scripts/run_stdio_server.py`: local entry point for stdio clients. It adds `src/` to the import path and runs the server.
+- `scripts/chat_canvas_agent.py`: terminal chat with a deep agent that uses the server's tools.
+- `src/canvas_mcp/server.py`: creates the FastMCP server, registers the tools, and mounts the HTTP app with the credentials middleware.
+- `src/canvas_mcp/__main__.py`: runs the server over stdio, for `python -m canvas_mcp` with `src/` on the path.
+- `src/canvas_mcp/middleware.py`: reads the caller's Canvas headers for each request and logs each request.
+- `src/canvas_mcp/request_context.py`: holds the caller's credentials for the length of a request.
+- `src/canvas_mcp/hosts.py`: checks that a caller's Canvas URL is HTTPS and on an allowed host.
+- `src/canvas_mcp/dependencies.py`: chooses the Canvas client for each request.
+- `src/canvas_mcp/logging_setup.py`: configures the logs from `LOG_LEVEL`.
+- `src/canvas_mcp/vercel.py`: restores the original path that the Vercel rewrite replaces.
+- `src/canvas_mcp/tools/`: the tools, grouped by Canvas area. Each tool returns Canvas data or an error result. List tools return one page.
 - `src/canvas_mcp/canvas/`: the HTTP client and the error types. This is the only code that talks to Canvas.
-- `src/canvas_mcp/config.py`: reads the settings from the environment.
+- `src/canvas_mcp/config.py`: reads the server settings from the environment.
 - `tests/`: unit tests with mocked HTTP. They never call Canvas.
 
 ## Tools
@@ -183,7 +204,8 @@ settings if you want a default instance. Never commit `.env`; it is listed in `.
 
 ## Logging
 
-The server writes logs to standard output, which Vercel collects in its runtime logs. Set `LOG_LEVEL`
+The server writes logs to standard error. Vercel collects them in its runtime logs, and the stdio mode keeps
+standard output free for the protocol. Set `LOG_LEVEL`
 to choose how much is written.
 
 | Level | What is logged |
@@ -208,6 +230,33 @@ uv pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env   # then fill in CANVAS_BASE_URL and CANVAS_API_KEY
 PYTHONPATH=src python -m uvicorn canvas_mcp.server:app --port 8000
 ```
+
+### Running locally over stdio
+
+Use this to run the server on your own machine with a local MCP client, such as Claude Desktop or
+Claude Code. The client starts the process, so no port is opened. The Canvas settings are read from
+the `.env` file in the repository. Start the server by hand to check it:
+
+```bash
+.venv/Scripts/python scripts/run_stdio_server.py    # Windows
+.venv/bin/python scripts/run_stdio_server.py        # macOS and Linux
+```
+
+Add the server to the client's configuration. Use the full paths to your repository:
+
+```json
+{
+  "mcpServers": {
+    "canvas": {
+      "command": "C:\path\to\canvas-mcp-server\.venv\Scripts\python.exe",
+      "args": ["C:\path\to\canvas-mcp-server\scripts\run_stdio_server.py"]
+    }
+  }
+}
+```
+
+Standard output is reserved for the MCP protocol, so logs go to standard error. Keep the key in `.env`,
+not in the client configuration, which may be shared or synced.
 
 ## Chat with the server from the terminal
 
@@ -274,3 +323,5 @@ project settings, and `CANVAS_ALLOWED_HOSTS` if your Canvas is on another domain
   included in error messages.
 - Failed calls return the Canvas error message without the request headers.
 - Write tools are named and documented as write operations.
+- Local stdio mode runs with the permissions of the key in `.env`. Anyone who can run the process can
+  use that key, so keep `.env` private and never commit it.
