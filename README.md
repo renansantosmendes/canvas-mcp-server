@@ -215,16 +215,11 @@ PYTHONPATH=src python -m uvicorn canvas_mcp.server:app --port 8000
 
 `scripts/chat_canvas_agent.py` starts a deep agent that uses this server's tools, so you can talk to
 your Canvas in plain language. It connects to the MCP server over HTTP, sends your Canvas instance and
-key as headers, and keeps the conversation for the session.
-
-The chat has its own environment, because `langchain-mcp-adapters` needs `mcp<2`, and the server uses
-`mcp` 2.x:
+key as headers, and keeps the conversation for the session. It uses the same environment as the server:
 
 ```bash
-uv venv .venv-chat
-uv pip install -p .venv-chat -r scripts/requirements-chat.txt
-.venv-chat/Scripts/python scripts/chat_canvas_agent.py    # Windows
-# .venv-chat/bin/python scripts/chat_canvas_agent.py      # macOS and Linux
+.venv/Scripts/python scripts/chat_canvas_agent.py    # Windows
+.venv/bin/python scripts/chat_canvas_agent.py        # macOS and Linux
 ```
 
 The script reads these variables from the environment or from a `.env` file, and never prints them:
