@@ -13,7 +13,7 @@ This is an unofficial project. It is not affiliated with Instructure.
 
 ## Features
 
-- 41 tools for the Canvas API: 40 read-only tools covering courses, people, assignments, modules, content, grading, settings, analytics, communication and the institution, plus one tool that creates modules.
+- 42 tools for the Canvas API: 40 read-only tools covering courses, people, assignments, content, grading, settings, analytics, communication and the institution, plus two tools that create modules and quizzes with their questions.
 - Streamable HTTP transport, served by FastAPI, ready to deploy on Vercel.
 - Pagination through the `Link` header, so long lists are returned in full.
 - Readable errors: a failed call returns `{"error": "..."}` instead of breaking the MCP session.
@@ -64,7 +64,7 @@ Project layout:
 
 ## Tools
 
-The server exposes 41 tools. Forty-one are read-only, and one writes to Canvas. The full reference,
+The server exposes 42 tools. Forty are read-only, and two write to Canvas: `create_module` and `create_quiz`. The full reference,
 with arguments and descriptions, is in [docs/tools.md](docs/tools.md).
 
 | Area | Read tools | Write tools |
@@ -74,6 +74,7 @@ with arguments and descriptions, is in [docs/tools.md](docs/tools.md).
 | People and groups | `list_course_users`, `list_enrollments`, `list_sections`, `list_groups` | none |
 | Assignments | `list_assignments`, `list_assignment_groups` | none |
 | Modules | `list_modules` | `create_module` |
+| Quizzes | none | `create_quiz` |
 | Content | `list_pages`, `list_course_files`, `list_discussion_topics` | none |
 | Assessment and grading | `list_quizzes`, `list_rubrics`, `list_outcome_groups`, `get_outcome_results`, `list_custom_gradebook_columns`, `get_late_policy` | none |
 | Course settings | `list_course_tabs`, `get_course_settings`, `list_course_features`, `list_external_tools`, `list_content_migrations`, `list_collaborations` | none |
@@ -81,8 +82,47 @@ with arguments and descriptions, is in [docs/tools.md](docs/tools.md).
 | Communication and calendar | `list_conversations`, `list_calendar_events`, `list_planner_items` | none |
 | Institution | `list_terms`, `list_account_outcome_groups` | none |
 
-`create_module` changes a live course. Confirm the course id, the name and the publication flag before
-calling it. Its default keeps the module as a draft.
+`create_module` and `create_quiz` change a live course. Confirm the course id, the names, the questions
+and the publication flag before calling them. Both default to drafts that students cannot see.
+
+### Creating a quiz
+
+`create_quiz` creates a quiz, its questions and, optionally, its place in a module. It sends each
+question to Canvas one by one. Here is an example of the arguments:
+
+```json
+{
+  "course_id": 271855,
+  "title": "Quiz 01 - Introduction to LangChain",
+  "questions": [
+    {
+      "type": "multiple_choice",
+      "name": "Purpose",
+      "text": "What is the main goal of LangChain?",
+      "points": 5,
+      "answers": [
+        {"text": "Train a model from scratch", "correct": false},
+        {"text": "Build applications with LLMs", "correct": true}
+      ]
+    },
+    {"type": "true_false", "text": "A Runnable can be piped with |.", "points": 4, "is_true": true},
+    {"type": "essay", "text": "Explain why separating prompts and models helps maintenance.", "points": 6}
+  ],
+  "options": {
+    "graded": true,
+    "published": false,
+    "module_id": 1393722,
+    "due_at": "2026-12-07T23:59:00-03:00",
+    "lock_at": "2026-12-08T23:59:00-03:00"
+  }
+}
+```
+
+- Options are optional. The quiz is a graded draft unless `published` is `true`.
+- Multiple choice questions need at least two answers, and exactly one must be `correct`.
+- Essay questions are graded by hand in Canvas.
+- Dates use ISO 8601 with a time zone offset.
+- If a question fails after the quiz was created, the result includes the quiz id so you can review the draft.
 
 Some list tools return a lot of data. `list_account_outcome_groups` can return more than a thousand
 items for a large institution, and `list_course_files` and `get_course_activity` can return hundreds.

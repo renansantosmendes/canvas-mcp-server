@@ -17,6 +17,7 @@ from canvas_mcp.tools import (
     courses,
     modules,
     people,
+    quizzes,
     users,
 )
 
@@ -33,6 +34,7 @@ TOOLS = [
     *analytics.TOOLS,
     *communication.TOOLS,
     *accounts.TOOLS,
+    *quizzes.TOOLS,
 ]
 
 mcp = MCPServer(SERVER_NAME)
