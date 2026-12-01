@@ -211,6 +211,29 @@ cp .env.example .env   # then fill in CANVAS_BASE_URL and CANVAS_API_KEY
 PYTHONPATH=src python -m uvicorn canvas_mcp.server:app --port 8000
 ```
 
+## Chat with the server from the terminal
+
+`scripts/chat_canvas_agent.py` starts a deep agent that uses this server's tools, so you can talk to
+your Canvas in plain language. It connects to the MCP server over HTTP, sends your Canvas instance and
+key as headers, and keeps the conversation for the session. It uses the same environment as the server:
+
+```bash
+.venv/Scripts/python scripts/chat_canvas_agent.py    # Windows
+.venv/bin/python scripts/chat_canvas_agent.py        # macOS and Linux
+```
+
+The script reads these variables from the environment or from a `.env` file, and never prints them:
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `CANVAS_BASE_URL` | yes | Your Canvas instance. |
+| `CANVAS_API_KEY` | yes | Your Canvas API key. |
+| `OPENAI_API_KEY` | yes | Key for the model, `gpt-4o-mini`. |
+| `CANVAS_MCP_URL` | no | MCP server to use. Default: the production deployment. |
+
+Type `exit` to leave. Quiz and module creation still ask for confirmation in the conversation, and both
+create drafts unless you ask to publish.
+
 ## Tests and quality checks
 
 ```bash
