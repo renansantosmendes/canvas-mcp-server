@@ -4,9 +4,6 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-DEFAULT_BASE_URL = "https://pucminas.instructure.com"
-
-
 class CanvasConfigError(RuntimeError):
     """Raised when a required setting is missing."""
 
@@ -43,12 +40,18 @@ def load_settings(environ: Mapping[str, str] | None = None) -> CanvasSettings:
     Raises
     ------
     CanvasConfigError
-        When ``CANVAS_API_KEY`` is missing or empty.
+        When ``CANVAS_API_KEY`` or ``CANVAS_BASE_URL`` is missing or
+        empty.
 
     Example
     -------
-    >>> load_settings({"CANVAS_API_KEY": "abc"}).base_url
-    'https://pucminas.instructure.com'
+    >>> load_settings(
+    ...     {
+    ...         "CANVAS_API_KEY": "abc",
+    ...         "CANVAS_BASE_URL": "https://canvas.example.com",
+    ...     }
+    ... ).base_url
+    'https://canvas.example.com'
     """
     variables = os.environ if environ is None else environ
     token = variables.get("CANVAS_API_KEY", "").strip()
@@ -56,5 +59,9 @@ def load_settings(environ: Mapping[str, str] | None = None) -> CanvasSettings:
         raise CanvasConfigError(
             "CANVAS_API_KEY is not set on this deployment."
         )
-    base_url = variables.get("CANVAS_BASE_URL", DEFAULT_BASE_URL).strip()
+    base_url = variables.get("CANVAS_BASE_URL", "").strip()
+    if not base_url:
+        raise CanvasConfigError(
+            "CANVAS_BASE_URL is not set on this deployment."
+        )
     return CanvasSettings(base_url=base_url.rstrip("/"), token=token)
