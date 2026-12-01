@@ -39,7 +39,8 @@ def test_list_courses_asks_for_active_published_courses(use_canvas):
 
     result = list_courses()
 
-    assert result == [summarize_course({"id": 1, "name": "AI"})]
+    assert result["items"] == [summarize_course({"id": 1, "name": "AI"})]
+    assert result["total"] == 1
     assert seen[0].url.params.get("enrollment_state") == "active"
     assert seen[0].url.params.get_list("state[]") == ["available"]
 

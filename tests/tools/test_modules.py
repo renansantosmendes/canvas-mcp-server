@@ -67,7 +67,8 @@ def test_list_modules_returns_summaries(use_canvas):
 
     result = list_modules(271855)
 
-    assert result == [
+    assert result["total"] == 1
+    assert result["items"] == [
         {
             "id": 1,
             "name": "M1",

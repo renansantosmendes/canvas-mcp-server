@@ -34,7 +34,9 @@ SYSTEM_PROMPT = (
     "tools to read courses, students, assignments, modules and quizzes. "
     "Before "
     "creating a quiz or a module, confirm with the teacher the course, the "
-    "content and whether it should be published. Answer in the language the "
+    "content and whether it should be published. List tools return one page at "
+    "a time, with a total. When you count items, use the total, and read more "
+    "pages with offset while has_more is true. Answer in the language the "
     "teacher writes in."
 )
 
