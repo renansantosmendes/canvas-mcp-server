@@ -1,7 +1,10 @@
 """Tests for the terminal chat script; the agent itself is not started."""
 
+import sys
+
 import pytest
 
+from scripts import chat_canvas_agent
 from scripts.chat_canvas_agent import (
     DEFAULT_MCP_URL,
     ChatConfig,
@@ -82,3 +85,15 @@ def test_last_answer_returns_the_final_message_text():
 
     assert last_answer([Message("first"), Message("final")]) == "final"
     assert last_answer([]) == ""
+
+
+def test_missing_chat_package_names_the_chat_environment(monkeypatch):
+    """A broken chat environment is named, with the command to use instead."""
+    monkeypatch.setitem(
+        sys.modules, "langchain_mcp_adapters.client", None
+    )
+
+    message = chat_canvas_agent.missing_chat_dependency()
+
+    assert message is not None
+    assert "chat environment" in message

@@ -12,6 +12,7 @@ Type ``exit`` to leave the chat.
 """
 
 import asyncio
+import importlib
 import os
 import sys
 from collections.abc import Mapping
@@ -22,6 +23,11 @@ from dotenv import load_dotenv
 
 DEFAULT_MCP_URL = "https://canvas-mcp-server-sand.vercel.app/mcp"
 MODEL_NAME = "gpt-4o-mini"
+CHAT_MODULES = (
+    "deepagents",
+    "langchain_mcp_adapters.client",
+    "langchain_openai",
+)
 EXIT_COMMANDS = {"exit", "quit", "sair"}
 SYSTEM_PROMPT = (
     "You are an assistant for a teacher who uses Canvas LMS. Use the Canvas "
@@ -155,6 +161,31 @@ async def build_agent(config: ChatConfig) -> Any:
     )
 
 
+def missing_chat_dependency() -> str | None:
+    """Check that the packages the chat needs can be imported.
+
+    Returns
+    -------
+    str | None
+        None when every package imports. Otherwise, a message that names the
+        failing import and says which environment to use.
+
+    Example
+    -------
+    >>> isinstance(missing_chat_dependency(), (str, type(None)))
+    True
+    """
+    try:
+        for module_name in CHAT_MODULES:
+            importlib.import_module(module_name)
+    except ImportError as error:
+        return (
+            f"{error}. Run the chat with the chat environment, "
+            "for example .venv-chat\Scripts\python scripts\chat_canvas_agent.py."
+        )
+    return None
+
+
 def last_answer(messages: list[Any]) -> str:
     """Return the text of the last message of a conversation.
 
@@ -215,12 +246,16 @@ async def main() -> int:
     except ValueError as error:
         print(f"Configuration error: {error}")
         return 1
+    problem = missing_chat_dependency()
+    if problem is not None:
+        print(f"Chat dependencies are not usable: {problem}")
+        return 1
     try:
         agent = await build_agent(config)
     except Exception as error:
         print(
             f"Could not connect to the MCP server at {config.mcp_url}: "
-            f"{type(error).__name__}"
+            f"{type(error).__name__}: {error}"
         )
         return 1
     await chat_loop(agent)
