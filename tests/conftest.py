@@ -5,6 +5,7 @@ import pytest
 
 from canvas_mcp.canvas.client import CanvasClient
 from canvas_mcp.tools import common
+from canvas_mcp.tools.common import DEFAULT_LIMIT, paginate
 
 
 @pytest.fixture
@@ -85,7 +86,10 @@ def check_read_tool(use_canvas):
 
         use_canvas(handler)
         result = tool(**arguments)
-        assert result == payload
+        expected = payload
+        if isinstance(payload, list):
+            expected = paginate(payload, DEFAULT_LIMIT, 0)
+        assert result == expected
         assert seen[0].method == "GET"
         assert seen[0].url.path == path
 

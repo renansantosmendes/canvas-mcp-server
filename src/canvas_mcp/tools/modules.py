@@ -4,6 +4,7 @@ import logging
 from typing import Any
 
 from canvas_mcp.tools.common import (
+    paginated,
     fetch_list,
     post_form,
     report_failures,
@@ -43,14 +44,16 @@ def summarize_module(module: dict[str, Any]) -> dict[str, Any]:
 
 
 @report_failures
-def list_modules(course_id: int) -> list[dict[str, Any]] | dict[str, str]:
+@paginated
+def list_modules(course_id: int) -> dict[str, Any]:
     """List the modules of a course, in the order students see them.
 
     Parameters: course_id is the numeric Canvas id of the course.
 
     Returns
     -------
-    list[dict[str, Any]] | dict[str, str]
+    dict[str, Any]
+        One page of the list, with ``total`` and ``items``.
         One summary per module, or ``{"error": ...}`` when Canvas fails.
     """
     modules = fetch_list(f"/api/v1/courses/{course_id}/modules")
@@ -58,6 +61,7 @@ def list_modules(course_id: int) -> list[dict[str, Any]] | dict[str, str]:
 
 
 @report_failures
+@paginated
 def create_module(
     course_id: int,
     name: str,

@@ -2,7 +2,12 @@
 
 from typing import Any
 
-from canvas_mcp.tools.common import fetch_list, fetch_object, report_failures
+from canvas_mcp.tools.common import (
+    fetch_list,
+    fetch_object,
+    report_failures,
+    paginated,
+)
 
 COURSE_INCLUDES = ["term", "total_students"]
 
@@ -41,14 +46,16 @@ def summarize_course(course: dict[str, Any]) -> dict[str, Any]:
 
 
 @report_failures
-def list_courses() -> list[dict[str, Any]] | dict[str, str]:
+@paginated
+def list_courses() -> dict[str, Any]:
     """List the published courses with an active enrollment for this token.
 
     Use it first to find the id of a course before calling any other tool.
 
     Returns
     -------
-    list[dict[str, Any]] | dict[str, str]
+    dict[str, Any]
+        One page of the list, with ``total`` and ``items``.
         One summary per course, or ``{"error": ...}`` when Canvas fails.
     """
     courses = fetch_list(
@@ -59,6 +66,7 @@ def list_courses() -> list[dict[str, Any]] | dict[str, str]:
 
 
 @report_failures
+@paginated
 def get_course(course_id: int) -> dict[str, Any]:
     """Show the name, code, term, dates and number of students of a course.
 

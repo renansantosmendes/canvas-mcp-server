@@ -124,9 +124,7 @@ question to Canvas one by one. Here is an example of the arguments:
 - Dates use ISO 8601 with a time zone offset.
 - If a question fails after the quiz was created, the result includes the quiz id so you can review the draft.
 
-Some list tools return a lot of data. `list_account_outcome_groups` can return more than a thousand
-items for a large institution, and `list_course_files` and `get_course_activity` can return hundreds.
-Ask for a specific course or account when you can.
+List tools return one page at a time. Each result has `total`, `returned`, `has_more` and `items`. Use `limit` (default 25, at most 100) and `offset` to read further pages. The total is counted by the server, so it is exact even when the list is long.
 
 ## Configuration
 

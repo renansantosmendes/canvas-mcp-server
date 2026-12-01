@@ -1,6 +1,7 @@
 """Helpers shared by the Canvas tools."""
 
 import functools
+import inspect
 import logging
 import time
 from collections.abc import Callable, Mapping
@@ -12,6 +13,8 @@ from canvas_mcp.canvas.client import FormFields
 from canvas_mcp.dependencies import get_canvas_client
 
 PAGE_SIZE = 100
+DEFAULT_LIMIT = 25
+MAX_LIMIT = 100
 LOGGER = logging.getLogger(__name__)
 
 
@@ -183,3 +186,122 @@ def _elapsed_ms(started: float) -> float:
         Elapsed time in milliseconds.
     """
     return (time.perf_counter() - started) * 1000
+
+
+def paginate(items: list[Any], limit: int, offset: int) -> dict[str, Any]:
+    """Return one page of a list, together with the total number of items.
+
+    Parameters
+    ----------
+    items : list[Any]
+        Every item of the list.
+    limit : int
+        Maximum number of items to return. Capped at MAX_LIMIT.
+    offset : int
+        Number of items to skip from the start of the list.
+
+    Returns
+    -------
+    dict[str, Any]
+        Keys ``total``, ``offset``, ``limit``, ``returned``, ``has_more`` and
+        ``items``.
+
+    Raises
+    ------
+    ValueError
+        When limit is below 1 or offset is negative.
+
+    Example
+    -------
+    >>> paginate([1, 2, 3], limit=2, offset=0)["items"]
+    [1, 2]
+    """
+    if limit < 1 or offset < 0:
+        raise ValueError(
+            "limit must be at least 1 and offset must not be negative."
+        )
+    capped = min(limit, MAX_LIMIT)
+    page = items[offset : offset + capped]
+    return {
+        "total": len(items),
+        "offset": offset,
+        "limit": capped,
+        "returned": len(page),
+        "has_more": offset + len(page) < len(items),
+        "items": page,
+    }
+
+
+def paginated(function: Callable[..., Any]) -> Callable[..., Any]:
+    """Add ``limit`` and ``offset`` to a list tool and paginate its result.
+
+    The wrapped function still returns the full list. The decorator takes the
+    page arguments, slices the list, and exposes both arguments in the tool
+    signature, so the MCP client and the documentation show them.
+
+    Parameters
+    ----------
+    function : Callable[..., Any]
+        Tool function whose result is a list.
+
+    Returns
+    -------
+    Callable[..., Any]
+        Wrapped function that returns one page of the list.
+
+    Example
+    -------
+    >>> @paginated
+    ... def numbers() -> list[int]:
+    ...     return [1, 2, 3]
+    """
+
+    @functools.wraps(function)
+    def wrapper(
+        *args: Any,
+        limit: int = DEFAULT_LIMIT,
+        offset: int = 0,
+        **kwargs: Any,
+    ) -> Any:
+        """Call the tool and return the requested page of its list.
+
+        Parameters
+        ----------
+        *args : Any
+            Positional arguments of the tool.
+        limit : int
+            Maximum number of items to return.
+        offset : int
+            Number of items to skip.
+        **kwargs : Any
+            Keyword arguments of the tool.
+
+        Returns
+        -------
+        Any
+            One page of the list, or the error dictionary from the tool.
+        """
+        items = function(*args, **kwargs)
+        if isinstance(items, list):
+            return paginate(items, limit, offset)
+        return items
+
+    signature = inspect.signature(function)
+    wrapper.__signature__ = signature.replace(
+        parameters=[
+            *signature.parameters.values(),
+            inspect.Parameter(
+                "limit",
+                inspect.Parameter.KEYWORD_ONLY,
+                default=DEFAULT_LIMIT,
+                annotation=int,
+            ),
+            inspect.Parameter(
+                "offset",
+                inspect.Parameter.KEYWORD_ONLY,
+                default=0,
+                annotation=int,
+            ),
+        ],
+    )
+    return wrapper

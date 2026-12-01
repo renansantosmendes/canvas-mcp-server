@@ -2,12 +2,18 @@
 
 from typing import Any
 
-from canvas_mcp.tools.common import fetch_list, fetch_object, report_failures
+from canvas_mcp.tools.common import (
+    fetch_list,
+    fetch_object,
+    report_failures,
+    paginated,
+)
 
 DEFAULT_ACCOUNT_ID = 1
 
 
 @report_failures
+@paginated
 def list_terms(
     account_id: int = DEFAULT_ACCOUNT_ID,
 ) -> dict[str, Any]:
@@ -26,9 +32,10 @@ def list_terms(
 
 
 @report_failures
+@paginated
 def list_account_outcome_groups(
     account_id: int = DEFAULT_ACCOUNT_ID,
-) -> list[dict[str, Any]] | dict[str, str]:
+) -> dict[str, Any]:
     """List the learning outcome groups defined at the account level.
 
     Parameters: account_id is the numeric Canvas id of the account. Use 1 for
@@ -36,7 +43,8 @@ def list_account_outcome_groups(
 
     Returns
     -------
-    list[dict[str, Any]] | dict[str, str]
+    dict[str, Any]
+        One page of the list, with ``total`` and ``items``.
         Canvas outcome group objects, or ``{"error": ...}`` on failure.
     """
     return fetch_list(f"/api/v1/accounts/{account_id}/outcome_groups")

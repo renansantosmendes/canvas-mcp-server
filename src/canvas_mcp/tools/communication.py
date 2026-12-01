@@ -2,26 +2,29 @@
 
 from typing import Any
 
-from canvas_mcp.tools.common import fetch_list, report_failures
+from canvas_mcp.tools.common import fetch_list, report_failures, paginated
 
 
 @report_failures
-def list_conversations() -> list[dict[str, Any]] | dict[str, str]:
+@paginated
+def list_conversations() -> dict[str, Any]:
     """List the message conversations of the token owner.
 
     Returns
     -------
-    list[dict[str, Any]] | dict[str, str]
+    dict[str, Any]
+        One page of the list, with ``total`` and ``items``.
         Canvas conversation objects, or ``{"error": ...}`` when Canvas fails.
     """
     return fetch_list("/api/v1/conversations")
 
 
 @report_failures
+@paginated
 def list_calendar_events(
     start_date: str = "",
     end_date: str = "",
-) -> list[dict[str, Any]] | dict[str, str]:
+) -> dict[str, Any]:
     """List calendar events between two dates.
 
     Parameters: start_date and end_date use the ISO format, such as
@@ -29,7 +32,8 @@ def list_calendar_events(
 
     Returns
     -------
-    list[dict[str, Any]] | dict[str, str]
+    dict[str, Any]
+        One page of the list, with ``total`` and ``items``.
         Canvas calendar event objects, or ``{"error": ...}`` on failure.
     """
     return fetch_list(
@@ -39,10 +43,11 @@ def list_calendar_events(
 
 
 @report_failures
+@paginated
 def list_planner_items(
     start_date: str = "",
     end_date: str = "",
-) -> list[dict[str, Any]] | dict[str, str]:
+) -> dict[str, Any]:
     """List the planner items, such as assignments and quizzes, in a range.
 
     Parameters: start_date and end_date use the ISO format, such as
@@ -50,7 +55,8 @@ def list_planner_items(
 
     Returns
     -------
-    list[dict[str, Any]] | dict[str, str]
+    dict[str, Any]
+        One page of the list, with ``total`` and ``items``.
         Canvas planner items, or ``{"error": ...}`` when Canvas fails.
     """
     return fetch_list(
