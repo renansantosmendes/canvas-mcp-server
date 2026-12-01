@@ -122,3 +122,25 @@ def test_get_one_rejects_a_list_response():
 
     with pytest.raises(CanvasAPIError):
         make_client(handler).get_one("/api/v1/courses/1")
+
+
+def test_post_sends_repeated_fields_from_a_list_of_pairs():
+    """Pairs allow repeated names, as Canvas quiz answers need."""
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"id": 3})
+
+    make_client(handler).post(
+        "/api/v1/courses/1/quizzes/2/questions",
+        [
+            ("question[answers][][answer_text]", "A"),
+            ("question[answers][][answer_text]", "B"),
+        ],
+    )
+
+    assert seen[0].read() == (
+        b"question%5Banswers%5D%5B%5D%5Banswer_text%5D=A"
+        b"&question%5Banswers%5D%5B%5D%5Banswer_text%5D=B"
+    )

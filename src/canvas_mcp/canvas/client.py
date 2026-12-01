@@ -1,8 +1,9 @@
 """HTTP client for the Canvas REST API."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 
@@ -11,6 +12,9 @@ from canvas_mcp.canvas.errors import CanvasAPIError, CanvasConnectionError
 REQUEST_TIMEOUT_SECONDS = 30.0
 ERROR_DETAIL_MAX_CHARS = 200
 NEXT_PAGE_PATTERN = re.compile(r'<([^>]+)>;\s*rel="next"')
+FORM_CONTENT_TYPE = "application/x-www-form-urlencoded"
+
+FormFields = Mapping[str, str] | Sequence[tuple[str, str]]
 
 
 class CanvasClient:
@@ -128,7 +132,7 @@ class CanvasClient:
     def post(
         self,
         path: str,
-        form: Mapping[str, str],
+        form: FormFields,
     ) -> dict[str, Any]:
         """Send a POST request with form fields and return the created object.
 
@@ -136,9 +140,10 @@ class CanvasClient:
         ----------
         path : str
             Path of the endpoint, starting with ``/api/v1``.
-        form : Mapping[str, str]
-            Form fields, using the bracket names Canvas expects, such as
-            ``module[name]``.
+        form : FormFields
+            Form fields, either a mapping or a list of ``(name, value)`` pairs.
+            Pairs allow repeated names, such as ``question[answers][][text]``,
+            which Canvas expects for lists.
 
         Returns
         -------
@@ -152,7 +157,7 @@ class CanvasClient:
         CanvasConnectionError
             When Canvas cannot be reached.
         """
-        payload = self._send("POST", path, data=dict(form))
+        payload = self._send("POST", path, form=form)
         if not isinstance(payload, dict):
             raise CanvasAPIError(200, "unexpected response shape")
         return payload
@@ -162,7 +167,7 @@ class CanvasClient:
         method: str,
         path: str,
         params: Mapping[str, Any] | None = None,
-        data: Mapping[str, str] | None = None,
+        form: FormFields | None = None,
     ) -> Any:
         """Send one request and decode its JSON body.
 
@@ -174,15 +179,15 @@ class CanvasClient:
             Path or absolute URL of the endpoint.
         params : Mapping[str, Any] | None
             Query string parameters.
-        data : Mapping[str, str] | None
-            Form fields.
+        form : FormFields | None
+            Form fields for POST requests.
 
         Returns
         -------
         Any
             Decoded JSON body.
         """
-        response = self._request(method, path, params=params, data=data)
+        response = self._request(method, path, params=params, form=form)
         return response.json()
 
     def _request(
@@ -190,7 +195,7 @@ class CanvasClient:
         method: str,
         path: str,
         params: Mapping[str, Any] | None = None,
-        data: Mapping[str, str] | None = None,
+        form: FormFields | None = None,
     ) -> httpx.Response:
         """Send one request and check its status.
 
@@ -202,8 +207,8 @@ class CanvasClient:
             Path or absolute URL of the endpoint.
         params : Mapping[str, Any] | None
             Query string parameters.
-        data : Mapping[str, str] | None
-            Form fields.
+        form : FormFields | None
+            Form fields, encoded as ``application/x-www-form-urlencoded``.
 
         Returns
         -------
@@ -217,12 +222,18 @@ class CanvasClient:
         CanvasConnectionError
             When Canvas cannot be reached.
         """
+        headers = {}
+        content = None
+        if form is not None:
+            content = urlencode(_as_pairs(form))
+            headers["Content-Type"] = FORM_CONTENT_TYPE
         try:
             response = self._http.request(
                 method,
                 path,
                 params=params,
-                data=data,
+                content=content,
+                headers=headers,
             )
         except httpx.HTTPError as error:
             raise CanvasConnectionError(
@@ -234,6 +245,24 @@ class CanvasClient:
                 _error_detail(response),
             )
         return response
+
+
+def _as_pairs(form: FormFields) -> list[tuple[str, str]]:
+    """Convert form fields into a list of name and value pairs.
+
+    Parameters
+    ----------
+    form : FormFields
+        Mapping or sequence of pairs.
+
+    Returns
+    -------
+    list[tuple[str, str]]
+        Pairs in the order they will be encoded.
+    """
+    if isinstance(form, Mapping):
+        return list(form.items())
+    return list(form)
 
 
 def _drop_none(params: Mapping[str, Any] | None) -> dict[str, Any] | None:

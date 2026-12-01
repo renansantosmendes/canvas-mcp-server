@@ -13,7 +13,7 @@ This is an unofficial project. It is not affiliated with Instructure.
 
 ## Features
 
-- Four tools for the Canvas API: two for reading courses and modules, and two for reading and creating modules.
+- 41 tools for the Canvas API: 40 read-only tools covering courses, people, assignments, modules, content, grading, settings, analytics, communication and the institution, plus one tool that creates modules.
 - Streamable HTTP transport, served by FastAPI, ready to deploy on Vercel.
 - Pagination through the `Link` header, so long lists are returned in full.
 - Readable errors: a failed call returns `{"error": "..."}` instead of breaking the MCP session.
@@ -64,14 +64,29 @@ Project layout:
 
 ## Tools
 
-| Tool | Type | Description |
-| --- | --- | --- |
-| `list_courses` | read | Lists the published courses in which the token has an active enrollment. Use it first to find a course id. |
-| `get_course` | read | Shows the name, code, term, dates and number of students of a course. |
-| `list_modules` | read | Lists the modules of a course, in the order students see them. |
-| `create_module` | **write** | Creates a module. It is a draft by default. With `published=true`, students see it immediately. |
+The server exposes 41 tools. Forty-one are read-only, and one writes to Canvas. The full reference,
+with arguments and descriptions, is in [docs/tools.md](docs/tools.md).
 
-`create_module` changes a live course. Confirm the course id, the name and the publication flag before calling it.
+| Area | Read tools | Write tools |
+| --- | --- | --- |
+| Courses | `list_courses`, `get_course` | none |
+| Your account | `get_my_account`, `get_my_profile`, `list_my_courses`, `list_my_favorite_courses`, `list_my_todo_items`, `list_my_upcoming_events`, `list_my_missing_submissions`, `list_my_activity_stream`, `list_my_files` | none |
+| People and groups | `list_course_users`, `list_enrollments`, `list_sections`, `list_groups` | none |
+| Assignments | `list_assignments`, `list_assignment_groups` | none |
+| Modules | `list_modules` | `create_module` |
+| Content | `list_pages`, `list_course_files`, `list_discussion_topics` | none |
+| Assessment and grading | `list_quizzes`, `list_rubrics`, `list_outcome_groups`, `get_outcome_results`, `list_custom_gradebook_columns`, `get_late_policy` | none |
+| Course settings | `list_course_tabs`, `get_course_settings`, `list_course_features`, `list_external_tools`, `list_content_migrations`, `list_collaborations` | none |
+| Analytics | `get_course_activity`, `get_assignment_analytics` | none |
+| Communication and calendar | `list_conversations`, `list_calendar_events`, `list_planner_items` | none |
+| Institution | `list_terms`, `list_account_outcome_groups` | none |
+
+`create_module` changes a live course. Confirm the course id, the name and the publication flag before
+calling it. Its default keeps the module as a draft.
+
+Some list tools return a lot of data. `list_account_outcome_groups` can return more than a thousand
+items for a large institution, and `list_course_files` and `get_course_activity` can return hundreds.
+Ask for a specific course or account when you can.
 
 ## Configuration
 

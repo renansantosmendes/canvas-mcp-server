@@ -6,11 +6,34 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from mcp.server.mcpserver import MCPServer
 
-from canvas_mcp.tools.courses import get_course, list_courses
-from canvas_mcp.tools.modules import create_module, list_modules
+from canvas_mcp.tools import (
+    accounts,
+    analytics,
+    assessment,
+    assignments,
+    communication,
+    content,
+    course_settings,
+    courses,
+    modules,
+    people,
+    users,
+)
 
 SERVER_NAME = "canvas"
-TOOLS = [list_courses, get_course, list_modules, create_module]
+TOOLS = [
+    *courses.TOOLS,
+    *users.TOOLS,
+    *people.TOOLS,
+    *assignments.TOOLS,
+    *modules.TOOLS,
+    *content.TOOLS,
+    *assessment.TOOLS,
+    *course_settings.TOOLS,
+    *analytics.TOOLS,
+    *communication.TOOLS,
+    *accounts.TOOLS,
+]
 
 mcp = MCPServer(SERVER_NAME)
 for tool_function in TOOLS:
