@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from mcp.server.mcpserver import MCPServer
+from mcp.server.fastmcp import FastMCP
 
 from canvas_mcp.logging_setup import configure_logging
 from canvas_mcp.middleware import canvas_credentials_middleware
@@ -41,11 +41,11 @@ TOOLS = [
     *quizzes.TOOLS,
 ]
 
-mcp = MCPServer(SERVER_NAME)
+mcp = FastMCP(SERVER_NAME, host="0.0.0.0", stateless_http=True)
 for tool_function in TOOLS:
     mcp.tool(name=tool_function.__name__)(tool_function)
 
-mcp_asgi_app = mcp.streamable_http_app(host="0.0.0.0", stateless_http=True)
+mcp_asgi_app = mcp.streamable_http_app()
 
 
 @asynccontextmanager
