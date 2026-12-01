@@ -6,6 +6,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from mcp.server.mcpserver import MCPServer
 
+from canvas_mcp.logging_setup import configure_logging
+from canvas_mcp.middleware import canvas_credentials_middleware
 from canvas_mcp.tools import (
     accounts,
     analytics,
@@ -17,8 +19,11 @@ from canvas_mcp.tools import (
     courses,
     modules,
     people,
+    quizzes,
     users,
 )
+
+configure_logging()
 
 SERVER_NAME = "canvas"
 TOOLS = [
@@ -33,6 +38,7 @@ TOOLS = [
     *analytics.TOOLS,
     *communication.TOOLS,
     *accounts.TOOLS,
+    *quizzes.TOOLS,
 ]
 
 mcp = MCPServer(SERVER_NAME)
@@ -61,4 +67,5 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(lifespan=lifespan)
+app.middleware("http")(canvas_credentials_middleware)
 app.mount("/", mcp_asgi_app)

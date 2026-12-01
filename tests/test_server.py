@@ -19,6 +19,7 @@ EXPECTED_TOOL_NAMES = {
     "get_course_activity", "get_assignment_analytics",
     "list_conversations", "list_calendar_events", "list_planner_items",
     "list_terms", "list_account_outcome_groups",
+    "create_quiz",
 }
 
 

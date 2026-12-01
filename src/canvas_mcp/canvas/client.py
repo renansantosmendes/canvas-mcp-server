@@ -1,9 +1,11 @@
 """HTTP client for the Canvas REST API."""
 
+import logging
 import re
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -15,6 +17,8 @@ NEXT_PAGE_PATTERN = re.compile(r'<([^>]+)>;\s*rel="next"')
 FORM_CONTENT_TYPE = "application/x-www-form-urlencoded"
 
 FormFields = Mapping[str, str] | Sequence[tuple[str, str]]
+
+LOGGER = logging.getLogger(__name__)
 
 
 class CanvasClient:
@@ -58,6 +62,28 @@ class CanvasClient:
             timeout=REQUEST_TIMEOUT_SECONDS,
             transport=transport,
         )
+
+    @property
+    def base_url(self) -> str:
+        """Return the base URL of the Canvas instance.
+
+        Returns
+        -------
+        str
+            Base URL without a trailing slash.
+        """
+        return str(self._http.base_url).rstrip("/")
+
+    @property
+    def authorization_header(self) -> str:
+        """Return the Authorization header sent with each request.
+
+        Returns
+        -------
+        str
+            Header value, such as ``Bearer <token>``.
+        """
+        return self._http.headers["Authorization"]
 
     def get_one(
         self,
@@ -227,6 +253,8 @@ class CanvasClient:
         if form is not None:
             content = urlencode(_as_pairs(form))
             headers["Content-Type"] = FORM_CONTENT_TYPE
+        loggable = urlsplit(path).path
+        started = time.perf_counter()
         try:
             response = self._http.request(
                 method,
@@ -236,14 +264,33 @@ class CanvasClient:
                 headers=headers,
             )
         except httpx.HTTPError as error:
+            LOGGER.error(
+                "Canvas %s %s could not be reached: %s",
+                method,
+                loggable,
+                type(error).__name__,
+            )
             raise CanvasConnectionError(
                 f"Canvas could not be reached ({type(error).__name__})."
             ) from error
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        LOGGER.info(
+            "Canvas %s %s -> %d in %.0f ms",
+            method,
+            loggable,
+            response.status_code,
+            elapsed_ms,
+        )
         if response.status_code >= 400:
-            raise CanvasAPIError(
+            detail = _error_detail(response)
+            LOGGER.warning(
+                "Canvas %s %s failed with HTTP %d",
+                method,
+                loggable,
                 response.status_code,
-                _error_detail(response),
             )
+            LOGGER.debug("Canvas error detail: %s", detail)
+            raise CanvasAPIError(response.status_code, detail)
         return response
 
 

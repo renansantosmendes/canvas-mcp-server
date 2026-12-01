@@ -1,6 +1,8 @@
 """Helpers shared by the Canvas tools."""
 
 import functools
+import logging
+import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -10,6 +12,7 @@ from canvas_mcp.canvas.client import FormFields
 from canvas_mcp.dependencies import get_canvas_client
 
 PAGE_SIZE = 100
+LOGGER = logging.getLogger(__name__)
 
 
 def report_failures(function: Callable[..., Any]) -> Callable[..., Any]:
@@ -51,10 +54,27 @@ def report_failures(function: Callable[..., Any]) -> Callable[..., Any]:
         Any
             The result of the tool, or ``{"error": message}``.
         """
+        started = time.perf_counter()
         try:
-            return function(*args, **kwargs)
+            result = function(*args, **kwargs)
         except (CanvasError, CanvasConfigError, ValueError) as error:
+            LOGGER.warning(
+                "Tool %s failed after %.0f ms: %s",
+                function.__name__,
+                _elapsed_ms(started),
+                error,
+            )
             return {"error": str(error)}
+        LOGGER.info(
+            "Tool %s completed in %.0f ms",
+            function.__name__,
+            _elapsed_ms(started),
+        )
+        if isinstance(result, list):
+            LOGGER.debug(
+                "Tool %s returned %d items", function.__name__, len(result)
+            )
+        return result
 
     return wrapper
 
@@ -147,3 +167,19 @@ def post_form(
         The object created by Canvas.
     """
     return get_canvas_client().post(path, form)
+
+
+def _elapsed_ms(started: float) -> float:
+    """Milliseconds elapsed since a performance counter reading.
+
+    Parameters
+    ----------
+    started : float
+        Reading taken with ``time.perf_counter`` before the work started.
+
+    Returns
+    -------
+    float
+        Elapsed time in milliseconds.
+    """
+    return (time.perf_counter() - started) * 1000

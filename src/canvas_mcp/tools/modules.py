@@ -1,5 +1,6 @@
 """Tools that read and create the modules of a Canvas course."""
 
+import logging
 from typing import Any
 
 from canvas_mcp.tools.common import (
@@ -8,6 +9,9 @@ from canvas_mcp.tools.common import (
     report_failures,
     require_text,
 )
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 def summarize_module(module: dict[str, Any]) -> dict[str, Any]:
@@ -79,6 +83,12 @@ def create_module(
             "module[name]": module_name,
             "module[published]": "true" if published else "false",
         },
+    )
+    LOGGER.info(
+        "Created module %s in course %s (published=%s)",
+        module.get("id"),
+        course_id,
+        published,
     )
     return summarize_module(module)
 
