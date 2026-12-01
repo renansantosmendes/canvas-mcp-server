@@ -2,7 +2,7 @@
 
 Every tool returns Canvas data, or `{"error": "..."}` when a call fails.
 
-Only `create_module` changes Canvas data. Every other tool is read-only.
+Two tools change Canvas data: `create_module` and `create_quiz`. Every other tool is read-only.
 
 ## Courses
 
@@ -47,6 +47,12 @@ Only `create_module` changes Canvas data. Every other tool is read-only.
 | --- | --- | --- | --- |
 | `list_modules` | read | `course_id` | List the modules of a course, in the order students see them. |
 | `create_module` | **write** | `course_id`, `name`, `published`=False | Create a module in a course. This changes the course, so confirm first. |
+
+## Quizzes
+
+| Tool | Type | Arguments | Description |
+| --- | --- | --- | --- |
+| `create_quiz` | **write** | `course_id`, `title`, `questions`, `options`=None | Create a quiz with its questions in a course. This changes the course. |
 
 ## Content
 
