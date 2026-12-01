@@ -6,64 +6,133 @@
   <img src="assets/canvas-mcp-logo.png" alt="Canvas and MCP logos, unofficial project" width="520">
 </p>
 
-Servidor MCP que expõe a API do Canvas como tools, para um agente ler e, quando
-autorizado, alterar cursos, módulos e outros conteúdos.
+An [MCP](https://modelcontextprotocol.io) server that exposes the [Canvas LMS](https://www.instructure.com/canvas) REST API as tools.
+An AI agent can read courses and modules, and, when you allow it, create modules in a course.
 
-## Arquitetura
+This is an unofficial project. It is not affiliated with Instructure.
+
+## Features
+
+- Four tools for the Canvas API: two for reading courses and modules, and two for reading and creating modules.
+- Streamable HTTP transport, served by FastAPI, ready to deploy on Vercel.
+- Pagination through the `Link` header, so long lists are returned in full.
+- Readable errors: a failed call returns `{"error": "..."}` instead of breaking the MCP session.
+- The Canvas API key is read from the environment and is never printed or returned by a tool.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    agent["Cliente MCP<br/>(agente)"] -->|"POST /mcp"| vercel["Vercel<br/>api/index.py"]
-    vercel --> app["FastAPI + FastMCP<br/>canvas_mcp.server"]
-    app --> tools["tools/<br/>courses, modules"]
-    tools --> client["canvas/client.py<br/>Bearer, paginação, erros"]
-    client -->|"HTTPS"| canvas["Canvas REST API"]
+    agent[MCP client or agent] -->|POST /mcp| vercel[Vercel function]
+    vercel --> entry[api/index.py loads the app]
+    entry --> server[FastAPI and FastMCP server]
+    server --> tools[Tools]
+    tools --> client[Canvas client]
+    client -->|HTTPS with bearer token| canvas[Canvas REST API]
 ```
 
-- `api/index.py` é a entrada do Vercel. Só acrescenta `src/` ao caminho e importa o app.
-- `src/canvas_mcp/server.py` registra as tools no FastMCP e monta o app em streamable HTTP.
-- `src/canvas_mcp/tools/` agrupa as tools por área do Canvas. Cada função usa o cliente e
-  devolve um dicionário resumido, ou `{"error": ...}` quando a chamada falha.
-- `src/canvas_mcp/canvas/client.py` é o único lugar que conhece a API do Canvas: autenticação,
-  paginação pelo cabeçalho `Link`, tempo limite e erros.
+A tool call follows the same path on every request:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Agent
+    participant S as MCP server
+    participant T as Tool function
+    participant C as Canvas client
+    participant API as Canvas API
+    A->>S: tools/call list_courses
+    S->>T: run the tool
+    T->>C: get_all on /api/v1/courses
+    C->>API: GET with bearer token
+    API-->>C: page of courses and a Link header
+    C->>API: GET next page, while there is one
+    API-->>C: last page
+    C-->>T: all courses
+    T-->>S: list of summaries
+    S-->>A: result
+```
+
+Project layout:
+
+- `api/index.py`: Vercel entry point. It adds `src/` to the import path and exposes the app.
+- `src/canvas_mcp/server.py`: creates the FastMCP server, registers the tools and mounts the app.
+- `src/canvas_mcp/tools/`: the tools, grouped by Canvas area. Each tool returns a summary or an error result.
+- `src/canvas_mcp/canvas/`: the HTTP client and the error types. This is the only code that talks to Canvas.
+- `src/canvas_mcp/config.py`: reads the settings from the environment.
+- `tests/`: unit tests with mocked HTTP. They never call Canvas.
 
 ## Tools
 
-| Tool | Tipo | O que faz |
+| Tool | Type | Description |
 | --- | --- | --- |
-| `list_courses` | leitura | Lista os cursos publicados com matrícula ativa para o token. |
-| `get_course` | leitura | Mostra nome, código, período, datas e número de alunos de um curso. |
-| `list_modules` | leitura | Lista os módulos de um curso, na ordem em que aparecem para os alunos. |
-| `create_module` | **escrita** | Cria um módulo. Por padrão fica como rascunho; `published=True` mostra para os alunos na hora. |
+| `list_courses` | read | Lists the published courses in which the token has an active enrollment. Use it first to find a course id. |
+| `get_course` | read | Shows the name, code, term, dates and number of students of a course. |
+| `list_modules` | read | Lists the modules of a course, in the order students see them. |
+| `create_module` | **write** | Creates a module. It is a draft by default. With `published=true`, students see it immediately. |
 
-## Variáveis de ambiente
+`create_module` changes a live course. Confirm the course id, the name and the publication flag before calling it.
 
-| Variável | Obrigatória | Descrição |
+## Configuration
+
+Both variables are required. The server has no default Canvas instance.
+
+| Variable | Required | Description |
 | --- | --- | --- |
-| `CANVAS_API_KEY` | sim | Token de acesso à API do Canvas. Nunca é impresso nem devolvido pelas tools. |
-| `CANVAS_BASE_URL` | não | URL do Canvas. Padrão: `https://pucminas.instructure.com`. |
+| `CANVAS_BASE_URL` | yes | Base URL of your Canvas instance, for example `https://school.instructure.com`. |
+| `CANVAS_API_KEY` | yes | Canvas API access token. It is sent as a bearer token and is never printed or returned. |
 
-Copie `.env.example` para `.env` em desenvolvimento. No Vercel, configure as variáveis no
-painel do projeto.
+Copy `.env.example` to `.env` for local development. On Vercel, set the same variables in the
+project settings. Never commit `.env`; it is listed in `.gitignore` and `.vercelignore`.
 
-## Rodando localmente
+## Local development
+
+Requirements: Python 3.13 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv venv .venv
 uv pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env   # then fill in CANVAS_BASE_URL and CANVAS_API_KEY
 PYTHONPATH=src python -m uvicorn canvas_mcp.server:app --port 8000
 ```
 
-## Testes
+## Tests and quality checks
 
 ```bash
 python -m pytest
+python -m pylint src api tests
+python -m bandit -r src api -ll -s B104
+python -m pip_audit -r requirements.txt
 ```
 
-Os testes usam `httpx.MockTransport`, então não chamam o Canvas. Para cada tool há testes
-do caminho, do método e dos parâmetros enviados, e dos erros.
+The unit tests use `httpx.MockTransport`, so they run without network access. The coverage gate
+requires at least 80%.
 
-## Deploy no Vercel
+## Continuous integration
 
-`vercel.json` usa `api/index.py` como função, inclui `src/**` no pacote e reescreve todas as
-rotas para ela. O servidor usa `stateless_http=True`, então não guarda sessão entre chamadas.
+The workflow in `.github/workflows/ci.yml` runs on every push and pull request. It checks:
+
+1. **Project structure:** required files, ignored secrets, Vercel configuration, pinned
+   dependencies and a test file for every tool module.
+2. **Lint:** pylint on `src`, `api` and `tests`.
+3. **Unit tests:** pytest with a coverage gate of 80%.
+4. **Security:** bandit, pip-audit and gitleaks on the full git history.
+
+Bandit skips rule B104 on purpose. The server binds to `0.0.0.0` because the FastMCP host check
+rejects the public Vercel host otherwise. On Vercel, the platform controls the network, so the
+bind address is not exposed.
+
+## Deployment on Vercel
+
+`vercel.json` runs `api/index.py` as a function with a 60-second limit, includes `src/**` in the
+bundle and rewrites every request to that function. The server runs with `stateless_http=True`,
+so it keeps no session between calls.
+
+Set `CANVAS_BASE_URL` and `CANVAS_API_KEY` in the Vercel project settings before the first deploy.
+
+## Security notes
+
+- The API key only lives in the environment. It is not logged, not returned by tools and not
+  included in error messages.
+- Failed calls return the Canvas error message without the request headers.
+- Write tools are named and documented as write operations.
