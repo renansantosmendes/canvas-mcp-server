@@ -16,3 +16,6 @@ max-line-length=79
 [DESIGN]
 max-args=6
 max-attributes=8
+
+[SIMILARITIES]
+min-similarity-lines=10

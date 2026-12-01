@@ -39,3 +39,54 @@ def use_canvas(monkeypatch):
         return client
 
     return install
+
+
+@pytest.fixture
+def check_read_tool(use_canvas):
+    """Check that a read tool sends a GET to its endpoint and returns the data.
+
+    Returns
+    -------
+    Callable[..., None]
+        Function that runs the tool and asserts on the request and the result.
+    """
+
+    def check(tool, arguments, path, payload):
+        """Run one read tool against a mocked response and assert on it.
+
+        Parameters
+        ----------
+        tool : Callable[..., Any]
+            Read tool to run.
+        arguments : dict[str, Any]
+            Keyword arguments for the tool.
+        path : str
+            Endpoint the tool must call.
+        payload : Any
+            JSON body the mocked Canvas returns.
+        """
+        seen = []
+
+        def handler(request):
+            """Record the request and answer with the payload.
+
+            Parameters
+            ----------
+            request : httpx.Request
+                Request sent by the tool.
+
+            Returns
+            -------
+            httpx.Response
+                Successful response with the payload.
+            """
+            seen.append(request)
+            return httpx.Response(200, json=payload)
+
+        use_canvas(handler)
+        result = tool(**arguments)
+        assert result == payload
+        assert seen[0].method == "GET"
+        assert seen[0].url.path == path
+
+    return check
