@@ -1,4 +1,4 @@
-import json
+"""Tests for the Canvas HTTP client."""
 
 import httpx
 import pytest
@@ -7,13 +7,27 @@ from canvas_mcp.canvas.client import CanvasClient
 from canvas_mcp.canvas.errors import CanvasAPIError, CanvasConnectionError
 
 BASE = "https://canvas.test"
+TOKEN = "tok-123"
 
 
 def make_client(handler):
-    return CanvasClient(BASE, "tok-123", transport=httpx.MockTransport(handler))
+    """Build a client whose HTTP calls go to the given handler.
+
+    Parameters
+    ----------
+    handler : Callable[[httpx.Request], httpx.Response]
+        Function that answers each request.
+
+    Returns
+    -------
+    CanvasClient
+        Client bound to the mocked transport.
+    """
+    return CanvasClient(BASE, TOKEN, transport=httpx.MockTransport(handler))
 
 
 def test_requests_carry_the_bearer_token():
+    """Every request sends the token in the Authorization header."""
     seen = []
 
     def handler(request):
@@ -22,10 +36,12 @@ def test_requests_carry_the_bearer_token():
 
     make_client(handler).get_one("/api/v1/users/self")
 
-    assert seen[0].headers["Authorization"] == "Bearer tok-123"
+    assert seen[0].headers["Authorization"] == f"Bearer {TOKEN}"
 
 
 def test_get_all_follows_the_link_header_to_the_last_page():
+    """Items of every page are returned, in order."""
+
     def handler(request):
         if "page=2" in str(request.url):
             return httpx.Response(200, json=[{"id": 2}])
@@ -41,45 +57,56 @@ def test_get_all_follows_the_link_header_to_the_last_page():
 
 
 def test_get_all_drops_none_parameters():
+    """Parameters with a None value are not sent."""
     seen = []
 
     def handler(request):
         seen.append(request)
         return httpx.Response(200, json=[])
 
-    make_client(handler).get_all("/api/v1/courses", {"per_page": 100, "state": None})
+    make_client(handler).get_all(
+        "/api/v1/courses", {"per_page": 100, "state": None}
+    )
 
-    assert "state" not in str(seen[0].url)
-    assert "per_page=100" in str(seen[0].url)
+    assert str(seen[0].url.params) == "per_page=100"
 
 
-def test_post_sends_form_fields():
+def test_post_sends_the_form_fields():
+    """The form fields are sent as an encoded body."""
     seen = []
 
     def handler(request):
         seen.append(request)
         return httpx.Response(200, json={"id": 9})
 
-    created = make_client(handler).post("/api/v1/courses/1/modules", {"module[name]": "teste"})
+    created = make_client(handler).post(
+        "/api/v1/courses/1/modules", {"module[name]": "teste"}
+    )
 
     assert created == {"id": 9}
     assert seen[0].method == "POST"
-    assert b"module%5Bname%5D=teste" in seen[0].read() or b"module[name]=teste" in seen[0].read()
+    assert seen[0].read() == b"module%5Bname%5D=teste"
 
 
 def test_error_status_raises_with_canvas_detail_and_no_token():
+    """The error carries Canvas' message and never the token."""
+
     def handler(request):
-        return httpx.Response(403, json={"errors": [{"message": "not authorized"}]})
+        return httpx.Response(
+            403, json={"errors": [{"message": "not authorized"}]}
+        )
 
     with pytest.raises(CanvasAPIError) as error:
         make_client(handler).get_one("/api/v1/courses/1")
 
     assert error.value.status_code == 403
     assert "not authorized" in error.value.detail
-    assert "tok-123" not in str(error.value)
+    assert TOKEN not in str(error.value)
 
 
 def test_unreachable_canvas_raises_connection_error():
+    """A transport failure is reported as a connection error."""
+
     def handler(request):
         raise httpx.ConnectError("refused", request=request)
 
@@ -88,6 +115,8 @@ def test_unreachable_canvas_raises_connection_error():
 
 
 def test_get_one_rejects_a_list_response():
+    """A list where an object was expected is reported as an error."""
+
     def handler(request):
         return httpx.Response(200, json=[{"id": 1}])
 
