@@ -281,6 +281,20 @@ The script reads these variables from the environment or from a `.env` file, and
 Type `exit` to leave. Quiz and module creation still ask for confirmation in the conversation, and both
 create drafts unless you ask to publish.
 
+### Smoke test of the local server
+
+`scripts/smoke_test_local.py` starts the server locally over stdio, uses the Canvas settings in `.env`,
+and runs six checks against your real Canvas: the tool list, a page of courses, one course, a page of
+modules, an invalid argument that must fail, and two pages that must not repeat items. It prints one
+PASS or FAIL line per check, and it never prints the key. Exit code 0 means everything passed.
+
+```bash
+.venv/Scripts/python scripts/smoke_test_local.py --course-id 271855    # Windows
+.venv/bin/python scripts/smoke_test_local.py --course-id 271855        # macOS and Linux
+```
+
+Leave out `--course-id` to use the first course of the account.
+
 ## Tests and quality checks
 
 ```bash
